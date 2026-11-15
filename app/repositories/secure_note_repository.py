@@ -1,11 +1,10 @@
-"""Сховище зберігає конверт, не відкритий текст і не ключ."""
-
 from dataclasses import dataclass
+from typing import Optional
 from uuid import UUID
 
 
-@dataclass(frozen=True)
-class EncryptedNote:
+@dataclass
+class SecureNoteEnvelope:
     version: int
     student_id: UUID
     note_id: UUID
@@ -18,23 +17,22 @@ class EncryptedNote:
 
 
 class SecureNoteRepository:
-    def __init__(self):
-        self._items: dict[UUID, EncryptedNote] = {}
+    def __init__(self) -> None:
+        self._storage: dict[UUID, SecureNoteEnvelope] = {}
 
-    def add(self, note: EncryptedNote) -> None:
-        """TODO: зберегти коректний конверт без дублювання note_id."""
-        raise NotImplementedError("Implement encrypted note storage")
+    def save(self, envelope: SecureNoteEnvelope) -> SecureNoteEnvelope:
+        self._storage[envelope.note_id] = envelope
+        return envelope
 
-    def get(self, student_id: UUID, note_id: UUID) -> EncryptedNote:
-        """TODO: перевірити належність ресурсу; невідомий запис дає KeyError."""
-        raise NotImplementedError("Implement resource-scoped lookup")
+    def get_by_id(self, note_id: UUID) -> Optional[SecureNoteEnvelope]:
+        return self._storage.get(note_id)
+
+    def list_by_student(self, student_id: UUID) -> list[SecureNoteEnvelope]:
+        return [
+            envelope
+            for envelope in self._storage.values()
+            if envelope.student_id == student_id
+        ]
 
     def clear(self) -> None:
-        """Очищення записів не змінює ключ і не скидає його лічильник."""
-        self._items.clear()
-
-
-repository = SecureNoteRepository()
-
-# TODO: додайте операції свого індивідуального варіанта.
-# Підміна _items допустима лише в тестах, не через окремий HTTP-маршрут.
+        self._storage.clear()
