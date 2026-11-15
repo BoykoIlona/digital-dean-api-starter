@@ -2,7 +2,12 @@ from typing import Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from app.repositories.student_repository import DuplicateEmailError, StudentRepository
-from app.schemas.student import StudentCreate, StudentRead, StudentUpdate
+from app.schemas.student import (
+    AcademicStatusType,
+    StudentCreate,
+    StudentRead,
+    StudentUpdate,
+)
 
 router = APIRouter(prefix="/api/v1/students", tags=["students"])
 
@@ -16,9 +21,13 @@ def get_student_repository() -> StudentRepository:
 @router.get("", response_model=list[StudentRead], status_code=status.HTTP_200_OK)
 def list_students(
     group_code: Optional[str] = Query(default=None),
+    academic_status: Optional[AcademicStatusType] = Query(default=None),
     repo: StudentRepository = Depends(get_student_repository),
 ) -> list[StudentRead]:
-    return repo.list_students(group_code=group_code)
+    return repo.list_students(
+        group_code=group_code,
+        academic_status=academic_status,
+    )
 
 
 @router.post("", response_model=StudentRead, status_code=status.HTTP_201_CREATED)

@@ -27,6 +27,7 @@ def test_create_and_get_student(client: TestClient) -> None:
     assert data["full_name"] == "Ілона Бойко"
     assert data["email"] == "ilona.boiko@student.edu.ua"
     assert data["group_code"] == "КБ-21"
+    assert data["academic_status"] == "active"
     student_id = data["id"]
 
     get_res = client.get(f"/api/v1/students/{student_id}")
@@ -61,6 +62,7 @@ def test_list_and_filter_students(client: TestClient) -> None:
             "full_name": "Ілона Бойко",
             "email": "ilona.boiko@student.edu.ua",
             "group_code": "КБ-21",
+            "academic_status": "active",
         },
     )
     client.post(
@@ -69,6 +71,7 @@ def test_list_and_filter_students(client: TestClient) -> None:
             "full_name": "Тестовий Студент",
             "email": "test.student@student.edu.ua",
             "group_code": "КБ-22",
+            "academic_status": "suspended",
         },
     )
 
@@ -76,14 +79,18 @@ def test_list_and_filter_students(client: TestClient) -> None:
     assert all_res.status_code == 200
     assert len(all_res.json()) == 2
 
-    filtered = client.get("/api/v1/students", params={"group_code": "КБ-21"})
+    filtered = client.get(
+        "/api/v1/students",
+        params={"group_code": "КБ-21", "academic_status": "active"},
+    )
     assert filtered.status_code == 200
     items = filtered.json()
     assert len(items) == 1
     assert items[0]["group_code"] == "КБ-21"
+    assert items[0]["academic_status"] == "active"
 
 
-def test_update_student_and_empty_patch(client: TestClient) -> None:
+def test_update_student_status_and_empty_patch(client: TestClient) -> None:
     created = client.post(
         "/api/v1/students",
         json={
@@ -96,10 +103,11 @@ def test_update_student_and_empty_patch(client: TestClient) -> None:
 
     patch_res = client.patch(
         f"/api/v1/students/{student_id}",
-        json={"group_code": "КБ-31"},
+        json={"group_code": "КБ-31", "academic_status": "graduated"},
     )
     assert patch_res.status_code == 200
     assert patch_res.json()["group_code"] == "КБ-31"
+    assert patch_res.json()["academic_status"] == "graduated"
 
     empty_res = client.patch(f"/api/v1/students/{student_id}", json={})
     assert empty_res.status_code == 422
@@ -126,8 +134,8 @@ def test_delete_student_and_not_found(client: TestClient) -> None:
     assert missing.status_code == 404
 
 
-def test_rejects_extra_fields(client: TestClient) -> None:
-    res = client.post(
+def test_rejects_extra_and_invalid_status_fields(client: TestClient) -> None:
+    res_extra = client.post(
         "/api/v1/students",
         json={
             "full_name": "Ілона Бойко",
@@ -136,4 +144,15 @@ def test_rejects_extra_fields(client: TestClient) -> None:
             "is_admin": True,
         },
     )
-    assert res.status_code == 422
+    assert res_extra.status_code == 422
+
+    res_status = client.post(
+        "/api/v1/students",
+        json={
+            "full_name": "Ілона Бойко",
+            "email": "ilona.boiko@student.edu.ua",
+            "group_code": "КБ-21",
+            "academic_status": "unknown",
+        },
+    )
+    assert res_status.status_code == 422

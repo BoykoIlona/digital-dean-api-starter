@@ -1,6 +1,11 @@
 from typing import Optional
 from uuid import UUID, uuid4
-from app.schemas.student import StudentCreate, StudentRead, StudentUpdate
+from app.schemas.student import (
+    AcademicStatusType,
+    StudentCreate,
+    StudentRead,
+    StudentUpdate,
+)
 
 
 class DuplicateEmailError(Exception):
@@ -20,10 +25,16 @@ class StudentRepository:
                 return True
         return False
 
-    def list_students(self, group_code: Optional[str] = None) -> list[StudentRead]:
+    def list_students(
+        self,
+        group_code: Optional[str] = None,
+        academic_status: Optional[AcademicStatusType] = None,
+    ) -> list[StudentRead]:
         items = list(self._storage.values())
         if group_code is not None:
             items = [s for s in items if s.group_code == group_code]
+        if academic_status is not None:
+            items = [s for s in items if s.academic_status == academic_status]
         return items
 
     def get_student(self, student_id: UUID) -> Optional[StudentRead]:
@@ -38,6 +49,7 @@ class StudentRepository:
             full_name=payload.full_name,
             email=str(payload.email),
             group_code=payload.group_code,
+            academic_status=payload.academic_status,
         )
         self._storage[student.id] = student
         return student
