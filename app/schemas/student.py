@@ -1,22 +1,36 @@
-from pydantic import BaseModel, ConfigDict
+from typing import Optional
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class StrictModel(BaseModel):
-    """Базова модель, яка не приймає невідомих полів."""
-
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
 
 
 class StudentCreate(StrictModel):
-    # TODO: додайте full_name, email і group_code з обмеженнями.
-    pass
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+    group_code: str = Field(..., min_length=2, max_length=32)
 
 
 class StudentRead(StudentCreate):
-    # TODO: додайте серверний ідентифікатор id.
-    pass
+    id: UUID
 
 
 class StudentUpdate(StrictModel):
-    # TODO: оголосіть дозволені необов’язкові поля для часткового оновлення.
-    pass
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    email: Optional[EmailStr] = None
+    group_code: Optional[str] = Field(default=None, min_length=2, max_length=32)
+
+    @model_validator(mode="after")
+    def validate_not_empty(self) -> "StudentUpdate":
+        if (
+            self.full_name is None
+            and self.email is None
+            and self.group_code is None
+        ):
+            raise ValueError("At least one field must be provided")
+        return self
