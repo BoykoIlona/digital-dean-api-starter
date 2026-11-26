@@ -136,3 +136,48 @@ def test_route_connected_to_same_existing_application():
 # TODO Add tests of YOUR variant, missing matrix rows, timezone and raw/JSON
 # consistency, finite measurements, no benchmark import/call in the HTTP route,
 # and the earlier application's regressions. Do not delete or skip TODO tests.
+
+
+from benchmarks import hash_benchmark
+
+
+def test_variant_3_summary_and_no_benchmark_execution(tmp_path, monkeypatch):
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(synthetic_report()), encoding="utf-8")
+    monkeypatch.setattr(hash_lab, "REPORT_PATH", path)
+    monkeypatch.setattr(hash_benchmark, "run_experiment", lambda: (_ for _ in ()).throw(AssertionError("no run")))
+    from app.main import app
+    resp = TestClient(app).get(PATH)
+    assert resp.status_code == 200
+    assert resp.json()["summary"] == {
+        "algorithms_count": 7, "available_count": 7,
+        "results_count": 56, "checks_count": 42, "all_checks_passed": True,
+    }
+
+
+def test_variant_3_summary_with_unavailable_legacy_and_failed_check(tmp_path, monkeypatch):
+    data = synthetic_report()
+    for row in data["algorithms"]:
+        if row["algorithm"] in ("md5", "sha1"):
+            row.update(available=False, reason="not_available_in_environment", implementation=None)
+    for field in ("results", "avalanche", "checks"):
+        data[field] = [x for x in data[field] if x["algorithm"] not in ("md5", "sha1")]
+    data["checks"][0]["passed"] = False
+    path = tmp_path / "report_partial.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(hash_lab, "REPORT_PATH", path)
+    from app.main import app
+    resp = TestClient(app).get(PATH)
+    assert resp.status_code == 200
+    assert resp.json()["summary"] == {
+        "algorithms_count": 7, "available_count": 5,
+        "results_count": 40, "checks_count": 30, "all_checks_passed": False,
+    }
+
+
+def test_regressions_practicals_1_to_3():
+    from app.main import app
+    paths = TestClient(app).get("/openapi.json").json()["paths"]
+    assert "/health" in paths
+    assert "/api/v1/students" in paths
+    assert "/api/v1/lab/crypto/asymmetric-benchmark-results" in paths
