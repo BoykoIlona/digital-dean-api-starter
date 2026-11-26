@@ -1,13 +1,13 @@
-"""Новий маршрутизатор: зареєструйте GET і підключіть до наявного app/main.py."""
+"""Маршрут результатів бенчмарка хешування (варіант 3: блок summary)."""
 import json
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
-from app.schemas.hash_report import HashReport, HashResponse, validate_report
+from app.schemas.hash_report import HashReport, HashResponse, Summary, validate_report
 
 router = APIRouter(prefix="/api/v1/lab/crypto", tags=["hash-lab"])
 REPORT_PATH = Path(__file__).resolve().parents[2] / "results/practice-04/report.json"
-MAX_REPORT_BYTES = 1048576  # Local teaching limit, not a universal JSON limit.
+MAX_REPORT_BYTES = 1048576
 
 
 def _reject_constant(value: str):
@@ -29,8 +29,7 @@ def load_report() -> HashReport:
             raw = stream.read(MAX_REPORT_BYTES + 1)
         if len(raw) > MAX_REPORT_BYTES:
             raise ValueError("report too large")
-        data = json.loads(raw, object_pairs_hook=_unique_object,
-                          parse_constant=_reject_constant)
+        data = json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
         return validate_report(data)
     except FileNotFoundError as exc:
         raise HTTPException(404, "hash report not found") from exc
@@ -38,8 +37,20 @@ def load_report() -> HashReport:
         raise HTTPException(500, "hash report invalid") from exc
 
 
+@router.get("/hash-benchmark-results", response_model=HashResponse)
 def get_hash_benchmark_results() -> HashResponse:
-    # TODO @router.get("/hash-benchmark-results", response_model=HashResponse)
-    # TODO full validation BEFORE filtering and the student's own variant.
-    # No arbitrary path, POST benchmark, input documents or benchmark imports.
-    raise NotImplementedError("Implement the new hash results API operation")
+    report = load_report()
+    summary = Summary(
+        algorithms_count=len(report.algorithms),
+        available_count=sum(1 for a in report.algorithms if a.available),
+        results_count=len(report.results),
+        checks_count=len(report.checks),
+        all_checks_passed=all(c.passed for c in report.checks),
+    )
+    return HashResponse(
+        schema_version=report.schema_version, created_at=report.created_at,
+        source_commit=report.source_commit, parameters=report.parameters,
+        environment=report.environment, algorithms=report.algorithms,
+        results=report.results, avalanche=report.avalanche,
+        checks=report.checks, summary=summary,
+    )
