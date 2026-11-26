@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="460">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="85" y="32" font-family="Arial" font-size="17" font-weight="bold" fill="#1e293b">Медіанний час генерації ключової пари за профілями</text>
+<text x="85" y="54" font-family="Arial" font-size="12" fill="#475569">Джерело: results/practice-03/report.json (5 незалежних генерацій для кожного типу)</text>
+<line x1="85" y1="355.0" x2="865" y2="355.0" stroke="#e2e8f0"/>
+<text x="77" y="359.0" text-anchor="end" font-family="Arial" font-size="11" fill="#475569">0.00</text>
+<line x1="85" y1="300.0" x2="865" y2="300.0" stroke="#e2e8f0"/>
+<text x="77" y="304.0" text-anchor="end" font-family="Arial" font-size="11" fill="#475569">9.94</text>
+<line x1="85" y1="245.0" x2="865" y2="245.0" stroke="#e2e8f0"/>
+<text x="77" y="249.0" text-anchor="end" font-family="Arial" font-size="11" fill="#475569">19.88</text>
+<line x1="85" y1="190.0" x2="865" y2="190.0" stroke="#e2e8f0"/>
+<text x="77" y="194.0" text-anchor="end" font-family="Arial" font-size="11" fill="#475569">29.82</text>
+<line x1="85" y1="135.0" x2="865" y2="135.0" stroke="#e2e8f0"/>
+<text x="77" y="139.0" text-anchor="end" font-family="Arial" font-size="11" fill="#475569">39.76</text>
+<line x1="85" y1="80.0" x2="865" y2="80.0" stroke="#e2e8f0"/>
+<text x="77" y="84.0" text-anchor="end" font-family="Arial" font-size="11" fill="#475569">49.70</text>
+<rect x="163.5" y="217.3" width="35.0" height="137.7" fill="#7c3aed"/>
+<text x="181.0" y="213.3" text-anchor="middle" font-family="Arial" font-size="10">24.88</text>
+<text x="182.5" y="377" text-anchor="middle" font-family="Arial" font-size="11">RSA-2048</text>
+<rect x="358.5" y="115.9" width="35.0" height="239.1" fill="#7c3aed"/>
+<text x="376.0" y="111.9" text-anchor="middle" font-family="Arial" font-size="10">43.21</text>
+<text x="377.5" y="377" text-anchor="middle" font-family="Arial" font-size="11">RSA-3072</text>
+<rect x="553.5" y="354.8" width="35.0" height="0.2" fill="#7c3aed"/>
+<text x="571.0" y="350.8" text-anchor="middle" font-family="Arial" font-size="10">0.04</text>
+<text x="572.5" y="377" text-anchor="middle" font-family="Arial" font-size="11">X25519</text>
+<rect x="748.5" y="354.9" width="35.0" height="0.1" fill="#7c3aed"/>
+<text x="766.0" y="350.9" text-anchor="middle" font-family="Arial" font-size="10">0.02</text>
+<text x="767.5" y="377" text-anchor="middle" font-family="Arial" font-size="11">P-256</text>
+<rect x="85" y="420" width="14" height="14" fill="#7c3aed"/>
+<text x="105" y="432" font-family="Arial" font-size="12">Генерація ключа (мс)</text>
+</svg>
