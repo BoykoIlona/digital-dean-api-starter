@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "digital-dean-api"
-version = "0.2.0"
+version = "0.3.0"
 description = "Навчальний API інформаційної системи Цифровий деканат"
 requires-python = ">=3.12"
 dependencies = [
@@ -20,6 +20,9 @@ dev = [
     "httpx>=0.27,<1.0",
     "pytest>=8.3,<10.0",
 ]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
