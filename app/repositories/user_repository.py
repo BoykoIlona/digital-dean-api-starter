@@ -1,5 +1,6 @@
-"""Student task: persistent account operations on separate short connections."""
+"""SQLite repository for persistent user account lifecycle operations."""
 from pathlib import Path
+import sqlite3
 
 from app.db.connection import open_database, write_transaction
 from app.schemas.user_account import UserCreate, UserPublic
@@ -23,34 +24,89 @@ class UserRepository:
         self.database_path = Path(database_path)
 
     def register_user(self, data: UserCreate) -> UserPublic:
-        """TODO: hash, parameterized INSERT, transaction, safe output.
-
-        Do not assign privileged roles or accept client id/hash/salt fields.
-        Return only id, name, email, login, status_id. Map UNIQUE conflicts to
-        UserConflict; preserve the database on failure. No shared connection.
-        """
-        raise NotImplementedError("TODO: register a persistent user")
+        password_hash, salt_hex = make_password_record(data.password.get_secret_value())
+        with open_database(self.database_path) as connection, write_transaction(connection):
+            try:
+                cursor = connection.execute(
+                    'INSERT INTO "user"(name, email, login, password, salt, status_id) '
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        data.name,
+                        data.email,
+                        data.login,
+                        password_hash,
+                        salt_hex,
+                        data.status_id,
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise UserConflict("user already exists") from exc
+            created_id = int(cursor.lastrowid)
+        return UserPublic(
+            id=created_id,
+            name=data.name,
+            email=data.email,
+            login=data.login,
+            status_id=data.status_id,
+        )
 
     def delete_user(self, user_id: int) -> None:
-        """TODO: DELETE in one transaction; missing -> UserNotFound.
+        with open_database(self.database_path) as connection, write_transaction(connection):
+            existing = connection.execute(
+                'SELECT id FROM "user" WHERE id = ?',
+                (user_id,),
+            ).fetchone()
+            if existing is None:
+                raise UserNotFound("user not found")
 
-        A grade reference to this user as student OR teacher -> UserReferenced.
-        Check user existence and grade references inside the SAME write
-        transaction as DELETE; retain FK enforcement as the database backstop.
-        Roll back the whole transaction, including any role cascades. Never
-        manually delete grades to make the account DELETE succeed.
-        """
-        raise NotImplementedError("TODO: delete an unreferenced user")
+            linked_grade = connection.execute(
+                "SELECT 1 FROM grade WHERE student_id = ? OR teacher_id = ? LIMIT 1",
+                (user_id, user_id),
+            ).fetchone()
+            if linked_grade is not None:
+                raise UserReferenced("user has grade references")
+
+            try:
+                connection.execute('DELETE FROM "user" WHERE id = ?', (user_id,))
+            except sqlite3.IntegrityError as exc:
+                raise UserReferenced("user has grade references") from exc
 
     def block_user(self, user_id: int) -> UserPublic:
-        """TODO: set status_id=2, preserve other fields; repeat is safe."""
-        raise NotImplementedError("TODO: persist the blocked status")
+        with open_database(self.database_path) as connection, write_transaction(connection):
+            cursor = connection.execute(
+                'UPDATE "user" SET status_id = 2 WHERE id = ?',
+                (user_id,),
+            )
+            if cursor.rowcount == 0:
+                raise UserNotFound("user not found")
+
+            updated = connection.execute(
+                'SELECT id, name, email, login, status_id FROM "user" WHERE id = ?',
+                (user_id,),
+            ).fetchone()
+            if updated is None:
+                raise UserNotFound("user not found")
+
+            return UserPublic(
+                id=int(updated["id"]),
+                name=str(updated["name"]),
+                email=str(updated["email"]),
+                login=str(updated["login"]),
+                status_id=int(updated["status_id"]),
+            )
 
     def login(self, login: str, password: str) -> bool:
-        """TODO: parameterized lookup, verify password AND status_id == 1.
-
-        Unknown login, wrong password, malformed stored record, inactive or
-        blocked user -> False. Do not return the row, account id or secrets.
-        No session or access token is issued by this educational operation.
-        """
-        raise NotImplementedError("TODO: check credentials and active status")
+        with open_database(self.database_path) as connection:
+            account = connection.execute(
+                'SELECT password, salt, status_id FROM "user" WHERE login = ?',
+                (login,),
+            ).fetchone()
+            if account is None:
+                return False
+            password_matches = verify_password(
+                password,
+                account["password"],
+                account["salt"],
+            )
+            is_active = int(account["status_id"]) == 1
+            return bool(password_matches and is_active)
