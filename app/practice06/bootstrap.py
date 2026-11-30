@@ -2,24 +2,81 @@
 import argparse
 from getpass import getpass
 from pathlib import Path
-from app.db.connection import DB_PATH
+import sqlite3
+
+from app.db.connection import DB_PATH, open_database, write_transaction
+from app.repositories.user_repository import UserConflict
 from app.schemas.user_account import UserCreate, UserPublic
+from app.security.passwords import make_password_record
 from .models import Role
 
 
 def create_local_account(path: Path, data: UserCreate, role: Role) -> UserPublic:
-    """Hash using completed P5 implementation; one transaction inserts user AND role.
-    Require active status for this explicit local provisioning operation.
-    No default password or admin, no output of password/hash/salt.
-    """
-    raise NotImplementedError("TODO: atomic trusted local provisioning")
+    if not isinstance(role, Role):
+        raise ValueError("invalid role")
+    if data.status_id != 1:
+        raise ValueError("local bootstrap requires active status")
+
+    password_hash, salt_hex = make_password_record(data.password.get_secret_value())
+    with open_database(path) as connection, write_transaction(connection):
+        role_row = connection.execute(
+            "SELECT id FROM role WHERE name = ?",
+            (role.value,),
+        ).fetchone()
+        if role_row is None:
+            raise ValueError("unknown role")
+        role_id = int(role_row["id"])
+
+        try:
+            cursor = connection.execute(
+                'INSERT INTO "user"(name, email, login, password, salt, status_id) '
+                "VALUES (?, ?, ?, ?, ?, 1)",
+                (data.name, data.email, data.login, password_hash, salt_hex),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise UserConflict("user already exists") from exc
+
+        user_id = int(cursor.lastrowid)
+        connection.execute(
+            "INSERT INTO user_role(user_id, role_id) VALUES (?, ?)",
+            (user_id, role_id),
+        )
+
+    return UserPublic(
+        id=user_id,
+        name=data.name,
+        email=data.email,
+        login=data.login,
+        status_id=1,
+    )
 
 
 def assign_local_role(path: Path, user_id: int, role: Role) -> None:
-    """One trusted local transaction replaces only this user's role association.
-    Do not delete users, enrollments or grades. No HTTP role-grant route.
-    """
-    raise NotImplementedError("TODO: local single-role assignment")
+    if type(user_id) is not int or user_id <= 0:
+        raise ValueError("user_id must be positive")
+    if not isinstance(role, Role):
+        raise ValueError("invalid role")
+
+    with open_database(path) as connection, write_transaction(connection):
+        user_row = connection.execute(
+            'SELECT id FROM "user" WHERE id = ?',
+            (user_id,),
+        ).fetchone()
+        if user_row is None:
+            raise ValueError("user not found")
+
+        role_row = connection.execute(
+            "SELECT id FROM role WHERE name = ?",
+            (role.value,),
+        ).fetchone()
+        if role_row is None:
+            raise ValueError("unknown role")
+
+        connection.execute("DELETE FROM user_role WHERE user_id = ?", (user_id,))
+        connection.execute(
+            "INSERT INTO user_role(user_id, role_id) VALUES (?, ?)",
+            (user_id, int(role_row["id"])),
+        )
 
 
 def main():
