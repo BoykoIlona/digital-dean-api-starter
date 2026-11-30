@@ -1,0 +1,533 @@
+{
+  "info": {
+    "name": "Digital Dean API - Practice 05",
+    "description": "Послідовність перевірки облікових записів SQLite та PBKDF2 на 127.0.0.1:8000",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "run_suffix",
+      "value": "100001"
+    },
+    {
+      "key": "inactive_user_id",
+      "value": ""
+    },
+    {
+      "key": "active_user_id",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get('initialized_suffix')) {",
+          "    pm.collectionVariables.set('run_suffix', Date.now().toString().slice(-6));",
+          "    pm.collectionVariables.set('initialized_suffix', '1');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('health status 200', () => pm.response.to.have.status(200));",
+              "pm.test('health ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Register inactive user (default status 0)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Тестовий Неактивний\", \"email\": \"inact_{{run_suffix}}@example.com\", \"login\": \"inact_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('created inactive 201', () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.expect(Object.keys(b).sort()).to.eql(['email', 'id', 'login', 'name', 'status_id']);",
+              "pm.expect(b.status_id).to.eql(0);",
+              "pm.collectionVariables.set('inactive_user_id', String(b.id));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Login inactive user -> false",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\": \"inact_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('boolean false', () => pm.expect(pm.response.json()).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Register active user (status_id = 1)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Тестовий Активний\", \"email\": \"act_{{run_suffix}}@example.com\", \"login\": \"act_{{run_suffix}}\", \"password\": \"Learning only 05!\", \"status_id\": 1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('safe created user', () => {",
+              "    pm.response.to.have.status(201);",
+              "    const b = pm.response.json();",
+              "    pm.expect(Object.keys(b).sort()).to.eql(['email', 'id', 'login', 'name', 'status_id']);",
+              "    pm.expect(Number.isInteger(b.id)).to.eql(true);",
+              "    pm.expect(b.status_id).to.eql(1);",
+              "    pm.collectionVariables.set('active_user_id', String(b.id));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Login active user -> true",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\": \"act_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('boolean true', () => pm.expect(pm.response.json()).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Login wrong password -> false",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\": \"act_{{run_suffix}}\", \"password\": \"Wrong password 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('boolean false', () => pm.expect(pm.response.json()).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Login unknown user -> false",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\": \"missing_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('boolean false', () => pm.expect(pm.response.json()).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Duplicate login -> 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Дублікат Логіна\", \"email\": \"other_{{run_suffix}}@example.com\", \"login\": \"act_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('conflict 409', () => pm.response.to.have.status(409));",
+              "pm.test('safe detail', () => pm.expect(pm.response.json().detail).to.eql('user already exists'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Duplicate canonical email -> 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Дублікат Пошти\", \"email\": \"ACT_{{run_suffix}}@EXAMPLE.COM\", \"login\": \"unique_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('conflict 409', () => pm.response.to.have.status(409));",
+              "pm.test('safe detail', () => pm.expect(pm.response.json().detail).to.eql('user already exists'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Extra field role_id -> 422 redacted",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Зайве Поле\", \"email\": \"extra_{{run_suffix}}@example.com\", \"login\": \"extra_{{run_suffix}}\", \"password\": \"Learning only 05!\", \"role_id\": 1}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('validation 422', () => pm.response.to.have.status(422));",
+              "const item = pm.response.json().detail[0];",
+              "pm.test('no input echo', () => pm.expect(item).to.not.have.property('input'));",
+              "pm.test('no password leak', () => pm.expect(pm.response.text()).to.not.include('Learning only 05!'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Invalid status_id bool -> 422",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"Невалідний Статус\", \"email\": \"badst_{{run_suffix}}@example.com\", \"login\": \"badst_{{run_suffix}}\", \"password\": \"Learning only 05!\", \"status_id\": true}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('validation 422', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Block active user (1st call) -> 200",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/api/v1/users/{{active_user_id}}/block"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('blocked 200', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.expect(Object.keys(b).sort()).to.eql(['email', 'id', 'login', 'name', 'status_id']);",
+              "pm.expect(b.status_id).to.eql(2);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Block user again (idempotent) -> 200",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/api/v1/users/{{active_user_id}}/block"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('idempotent block 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status_id).to.eql(2);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Login blocked user -> false",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\": \"act_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('blocked login false', () => pm.expect(pm.response.json()).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Delete active user -> 204 empty body",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/api/v1/users/{{active_user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('deleted 204', () => pm.response.to.have.status(204));",
+              "pm.test('empty body', () => pm.expect(pm.response.text()).to.eql(''));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Login deleted user -> false",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"login\": \"act_{{run_suffix}}\", \"password\": \"Learning only 05!\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('deleted login false', () => pm.expect(pm.response.json()).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Delete missing user -> 404",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/api/v1/users/{{active_user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('not found 404', () => pm.response.to.have.status(404));",
+              "pm.expect(pm.response.json().detail).to.eql('user not found');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Block missing user -> 404",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/api/v1/users/{{active_user_id}}/block"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('not found 404', () => pm.response.to.have.status(404));",
+              "pm.expect(pm.response.json().detail).to.eql('user not found');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Cleanup inactive user -> 204",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/api/v1/users/{{inactive_user_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('cleanup 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
