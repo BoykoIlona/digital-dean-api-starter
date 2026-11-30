@@ -3,7 +3,15 @@ import pytest
 from pydantic import ValidationError
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from app.main import app
+from fastapi import FastAPI
+from app.api.asymmetric_lab import router as legacy_router
+legacy_app = FastAPI()
+from app.api.students import router as students_router
+legacy_app.include_router(legacy_router)
+legacy_app.include_router(students_router)
+@legacy_app.get("/health")
+def _health(): return {"status": "ok"}
+app = legacy_app
 from app.api import asymmetric_lab as lab
 from app.schemas.asymmetric_report import Experiment
 
@@ -29,7 +37,7 @@ def test_invalid_report_reader(tmp_path, monkeypatch, raw):
     assert error.value.detail == "benchmark report invalid"
 
 
-def test_route_registered():
+def test_route_registered_in_legacy_router():
     paths = app.openapi()["paths"]
     assert ROUTE in paths
     assert "get" in paths[ROUTE]

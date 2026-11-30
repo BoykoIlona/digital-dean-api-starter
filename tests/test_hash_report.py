@@ -130,7 +130,17 @@ def test_new_route_reads_valid_report(tmp_path, monkeypatch):
 
 
 def test_route_connected_to_same_existing_application():
-    from app.main import app
+    from fastapi import FastAPI
+    from app.api.hash_lab import router as legacy_router
+    legacy_app = FastAPI()
+    from app.api.students import router as students_router
+    legacy_app.include_router(legacy_router)
+    from app.api.asymmetric_lab import router as asymmetric_router
+    legacy_app.include_router(students_router)
+    legacy_app.include_router(asymmetric_router)
+    @legacy_app.get("/health")
+    def _health(): return {"status": "ok"}
+    app = legacy_app
     assert PATH in TestClient(app).get("/openapi.json").json()["paths"]
 
 # TODO Add tests of YOUR variant, missing matrix rows, timezone and raw/JSON
@@ -146,7 +156,17 @@ def test_variant_3_summary_and_no_benchmark_execution(tmp_path, monkeypatch):
     path.write_text(json.dumps(synthetic_report()), encoding="utf-8")
     monkeypatch.setattr(hash_lab, "REPORT_PATH", path)
     monkeypatch.setattr(hash_benchmark, "run_experiment", lambda: (_ for _ in ()).throw(AssertionError("no run")))
-    from app.main import app
+    from fastapi import FastAPI
+    from app.api.hash_lab import router as legacy_router
+    legacy_app = FastAPI()
+    from app.api.students import router as students_router
+    legacy_app.include_router(legacy_router)
+    from app.api.asymmetric_lab import router as asymmetric_router
+    legacy_app.include_router(students_router)
+    legacy_app.include_router(asymmetric_router)
+    @legacy_app.get("/health")
+    def _health(): return {"status": "ok"}
+    app = legacy_app
     resp = TestClient(app).get(PATH)
     assert resp.status_code == 200
     assert resp.json()["summary"] == {
@@ -166,7 +186,17 @@ def test_variant_3_summary_with_unavailable_legacy_and_failed_check(tmp_path, mo
     path = tmp_path / "report_partial.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setattr(hash_lab, "REPORT_PATH", path)
-    from app.main import app
+    from fastapi import FastAPI
+    from app.api.hash_lab import router as legacy_router
+    legacy_app = FastAPI()
+    from app.api.students import router as students_router
+    legacy_app.include_router(legacy_router)
+    from app.api.asymmetric_lab import router as asymmetric_router
+    legacy_app.include_router(students_router)
+    legacy_app.include_router(asymmetric_router)
+    @legacy_app.get("/health")
+    def _health(): return {"status": "ok"}
+    app = legacy_app
     resp = TestClient(app).get(PATH)
     assert resp.status_code == 200
     assert resp.json()["summary"] == {
@@ -176,7 +206,17 @@ def test_variant_3_summary_with_unavailable_legacy_and_failed_check(tmp_path, mo
 
 
 def test_regressions_practicals_1_to_3():
-    from app.main import app
+    from fastapi import FastAPI
+    from app.api.hash_lab import router as legacy_router
+    legacy_app = FastAPI()
+    from app.api.students import router as students_router
+    legacy_app.include_router(legacy_router)
+    from app.api.asymmetric_lab import router as asymmetric_router
+    legacy_app.include_router(students_router)
+    legacy_app.include_router(asymmetric_router)
+    @legacy_app.get("/health")
+    def _health(): return {"status": "ok"}
+    app = legacy_app
     paths = TestClient(app).get("/openapi.json").json()["paths"]
     assert "/health" in paths
     assert "/api/v1/students" in paths

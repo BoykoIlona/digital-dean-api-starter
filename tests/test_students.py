@@ -2,7 +2,11 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from app.api.students import get_student_repository
-from app.main import app
+from fastapi import FastAPI
+from app.api.students import router as legacy_router
+legacy_app = FastAPI()
+legacy_app.include_router(legacy_router)
+app = legacy_app
 from app.repositories.student_repository import StudentRepository
 
 

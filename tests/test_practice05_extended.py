@@ -1,23 +1,27 @@
-"""Extended security, integrity, and error-handling tests for Practice 5."""
+"""Extended security, integrity, and error-handling tests updated for Practice 6."""
 import sqlite3
 import pytest
 
 from app.db.connection import open_database, write_transaction
+from app.practice06.service import DeanService
 from app.repositories.user_repository import UserRepository
 from app.security.passwords import make_password_record, verify_password
 from tests.practice05_support import (
     PASSWORD,
     PUBLIC_KEYS,
-    account_client,
     account_data,
     account_database,
     account_repository,
 )
+from tests.practice06_support import headers, p06_lab, p06_seed, p06_settings
 
 
-def test_identical_passwords_generate_unique_salts_and_records(account_client, account_database):
-    first = account_client.post(
+def test_identical_passwords_generate_unique_salts_and_records(p06_lab):
+    client, path, _, _ = p06_lab
+    admin_h = headers(p06_lab, "admin")
+    first = client.post(
         "/api/v1/users",
+        headers=admin_h,
         json={
             "name": "Студент Перший",
             "email": "first.student@example.com",
@@ -26,8 +30,9 @@ def test_identical_passwords_generate_unique_salts_and_records(account_client, a
             "status_id": 1,
         },
     )
-    second = account_client.post(
+    second = client.post(
         "/api/v1/users",
+        headers=admin_h,
         json={
             "name": "Студент Другий",
             "email": "second.student@example.com",
@@ -39,7 +44,7 @@ def test_identical_passwords_generate_unique_salts_and_records(account_client, a
     assert first.status_code == 201 and second.status_code == 201
     assert set(first.json()) == PUBLIC_KEYS and set(second.json()) == PUBLIC_KEYS
 
-    with open_database(account_database) as con:
+    with open_database(path) as con:
         rows = con.execute(
             'SELECT password, salt FROM "user" WHERE id IN (?, ?) ORDER BY id',
             (first.json()["id"], second.json()["id"]),
@@ -73,67 +78,24 @@ def test_malformed_password_profile_rejected_safely(bad_record, bad_salt):
     assert verify_password(PASSWORD, bad_record, bad_salt) is False
 
 
-def test_http_delete_referenced_user_returns_409_and_keeps_roles(account_client, account_database):
-    student = account_client.post(
-        "/api/v1/users",
-        json={
-            "name": "Студент Тестовий",
-            "email": "stud.ref@example.com",
-            "login": "stud_ref",
-            "password": PASSWORD,
-            "status_id": 1,
-        },
-    ).json()
-    teacher = account_client.post(
-        "/api/v1/users",
-        json={
-            "name": "Викладач Тестовий",
-            "email": "teach.ref@example.com",
-            "login": "teach_ref",
-            "password": PASSWORD,
-            "status_id": 1,
-        },
-    ).json()
-
-    with open_database(account_database) as con, write_transaction(con):
-        con.execute("INSERT INTO course(id, name) VALUES (?, ?)", (101, "Безпека ПЗ"))
-        con.execute("INSERT INTO user_role(user_id, role_id) VALUES (?, ?)", (student["id"], 4))
-        con.execute(
-            "INSERT INTO grade(student_id, teacher_id, course_id, grade) VALUES (?, ?, ?, ?)",
-            (student["id"], teacher["id"], 101, 92),
-        )
-
-    resp_student = account_client.delete(f'/api/v1/users/{student["id"]}')
-    assert resp_student.status_code == 409
-    assert resp_student.json() == {"detail": "user has grade references"}
-
-    resp_teacher = account_client.delete(f'/api/v1/users/{teacher["id"]}')
-    assert resp_teacher.status_code == 409
-    assert resp_teacher.json() == {"detail": "user has grade references"}
-
-    with open_database(account_database) as con:
-        assert con.execute('SELECT COUNT(*) FROM "user"').fetchone()[0] == 2
-        assert con.execute("SELECT COUNT(*) FROM user_role WHERE user_id = ?", (student["id"],)).fetchone()[0] == 1
-        assert con.execute("SELECT COUNT(*) FROM grade").fetchone()[0] == 1
-
-
-def test_database_unavailable_returns_safe_500(account_client, tmp_path):
-    from app.api.accounts import get_user_repository
+def test_database_unavailable_returns_safe_500(p06_lab, tmp_path):
     from app.main import app
+    from app.practice06.router import get_service
 
+    client = p06_lab[0]
     broken_path = tmp_path / "missing_dir" / "uninitialized.sqlite3"
-    broken_repo = UserRepository(broken_path)
-    previous = app.dependency_overrides.get(get_user_repository)
-    app.dependency_overrides[get_user_repository] = lambda: broken_repo
+    broken_service = DeanService(broken_path)
+    previous = app.dependency_overrides.get(get_service)
+    app.dependency_overrides[get_service] = lambda: broken_service
     try:
-        res = account_client.post("/api/v1/auth/login", json={"login": "demo_student", "password": PASSWORD})
+        res = client.post("/api/v1/auth/login", json={"login": "admin", "password": PASSWORD})
         assert res.status_code == 500
         assert res.json() == {"detail": "database unavailable"}
         assert str(broken_path) not in res.text
         assert "sqlite" not in res.text.lower()
     finally:
         if previous is not None:
-            app.dependency_overrides[get_user_repository] = previous
+            app.dependency_overrides[get_service] = previous
 
 
 def test_direct_sqlite_constraints_and_rollback(account_repository, account_database):

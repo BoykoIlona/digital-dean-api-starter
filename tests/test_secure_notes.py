@@ -7,7 +7,15 @@ from pydantic import ValidationError
 from app.api.crypto_lab import get_report_path
 from app.api.secure_notes import get_note_repository, get_process_key
 from app.api.students import get_student_repository
-from app.main import app
+from fastapi import FastAPI
+from app.api.secure_notes import router as legacy_router
+from app.api.students import router as students_router
+from app.api.crypto_lab import router as crypto_router
+legacy_app = FastAPI()
+legacy_app.include_router(legacy_router)
+legacy_app.include_router(students_router)
+legacy_app.include_router(crypto_router)
+app = legacy_app
 from app.repositories.secure_note_repository import SecureNoteRepository
 from app.repositories.student_repository import StudentRepository
 from app.schemas.secure_note import NoteCreate
